@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>متجر أفلييت بسيط</title>
+  <style>
+    /* تصميم بسيط موبايل-أول */
+    :root{
+      --accent:#0b84ff;
+      --card-bg:#fff;
+      --bg:#f3f6fb;
+      --muted:#6b7280;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:#0f1724}
+    .app{max-width:900px;margin:0 auto;padding:14px}
+    header{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+    h1{font-size:18px;margin:0}
+    .search-row{display:flex;gap:8px}
+    input[type="search"],input[type="text"],input[type="url"],input[type="number"],select,textarea{
+      padding:10px;border-radius:10px;border:1px solid #e6e9ef;background:white;font-size:15px;flex:1;
+    }
+    .btn{
+      background:var(--accent);color:white;border:none;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:600;
+    }
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(11,132,255,.15)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .card{background:var(--card-bg);border-radius:12px;padding:10px;box-shadow:0 1px 6px rgba(15,23,36,.06);display:flex;flex-direction:column;height:100%}
+    .card img{width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:8px}
+    .price{font-weight:700;margin-top:6px}
+    .muted{color:var(--muted);font-size:13px}
+    footer{margin-top:16px;color:var(--muted);font-size:13px;text-align:center}
+    /* نموذج الإضافة (موبايل) */
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;padding:10px;box-sizing:border-box}
+    .modal.open{display:flex}
+    .modal .sheet{background:white;border-radius:12px;padding:12px;width:100%;max-height:88vh;overflow:auto}
+    label{display:block;font-size:13px;margin:8px 0 4px}
+    .row{display:flex;gap:8px}
+    .small{width:80px}
+    .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+    .topbar{display:flex;gap:8px;align-items:center}
+    .badge{background:#eaf3ff;color:var(--accent);padding:6px 8px;border-radius:999px;font-size:12px}
+    .no-products{padding:24px;text-align:center;color:var(--muted)}
+    @media(min-width:900px){
+      .card img{height:180px}
+      h1{font-size:20px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div>
+        <h1>متجري البسيط (أفلييت)</h1>
+        <div class="muted" style="font-size:13px">اعرض منتجات — اربح من كل عملية شراء</div>
+      </div>
+      <div class="topbar">
+        <span class="badge" id="countBadge">0</span>
+        <button class="btn" id="openAdminBtn">إضافة / تحرير منتجات</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div style="flex:1">
+        <input type="search" id="searchInput" placeholder="ابحث عن منتج، فئة أو وصف..." />
+      </div>
+      <select id="categoryFilter" style="min-width:140px">
+        <option value="">كل الفئات</option>
+      </select>
+      <button class="btn ghost" id="sortBtn">ترتيب: الأحدث</button>
+    </div>
+
+    <main>
+      <div id="productsGrid" class="grid"></div>
+      <div id="emptyNotice" class="no-products" style="display:none">لم تضف منتجات بعد — اضغط "إضافة / تحرير منتجات"</div>
+    </main>
+
+    <footer>
+      مُصمم للهاتف — كل منتج يفتح الرابط الخاص بالأفلييت. حفظ تلقائي في جهازك.
+    </footer>
+  </div>
+
+  <!-- مودال إضافة وتحرير -->
+  <div id="modal" class="modal" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <h3 id="modalTitle">إدارة المنتجات</h3>
+
+      <div style="margin-top:6px;color:var(--muted);font-size:13px">املأ التفاصيل ثم اضغط حفظ. يمكن حذف كل منتج لاحقًا.</div>
+
+      <div style="margin-top:10px">
+        <label>اسم المنتج</label>
+        <input id="p_name" type="text" placeholder="مثال: سماعة بلوتوث X100" />
+
+        <label>وصف قصير</label>
+        <textarea id="p_desc" rows="2" placeholder="نقاط سريعة أو مميزات"></textarea>
+
+        <div class="row">
+          <div style="flex:1">
+            <label>السعر (عرض فقط)</label>
+            <input id="p_price" type="number" placeholder="مثال: 199" />
+          </div>
+          <div style="width:120px">
+            <label>العملة</label>
+            <input id="p_currency" type="text" value="MAD" />
+          </div>
+        </div>
+
+        <label>صورة (رابط URL)</label>
+        <input id="p_image" type="url" placeholder="رابط الصورة (يمكن استخدام صورة من البائع)" />
+
+        <label>فئة</label>
+        <input id="p_category" type="text" placeholder="مثال: إلكترونيات" />
+
+        <label>رابط الأفلييت (Affiliate URL)</label>
+        <input id="p_aff" type="url" placeholder="ألصق رابط الأفلييت هنا" />
+
+        <div class="actions">
+          <button class="btn ghost" id="closeModal">إلغاء</button>
+          <button class="btn" id="saveProductBtn">حفظ المنتج</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0" />
+      <div>
+        <h4>المنتجات الحالية</h4>
+        <div id="productListForEdit"></div>
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button class="btn ghost" id="clearAllBtn">حذف كل المنتجات</button>
+          <button class="btn ghost" id="exportBtn">تصدير (نسخ JSON)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ======= بيانات افتراضية (يمكن تعديل/حذف) =======
+    const DEFAULT_PRODUCTS = [
+      {
+        id: genId(),
+        name: "سماعات بلوتوث X100",
+        desc: "جودة صوت ممتازة، بطارية 10 ساعات",
+        price: 199,
+        currency: "MAD",
+        image: "https://images.unsplash.com/photo-1518441902110-3b2a0ff0d4e1?q=80&w=800&auto=format&fit=crop",
+        category: "إلكترونيات",
+        affiliateUrl: "https://example.com/?affiliate=YOUR_ID"
+      },
+      {
+        id: genId(),
+        name: "باور بانك 20000mAh",
+        desc: "شحن سريع، خفيف ومتين",
+        price: 149,
+        currency: "MAD",
+        image: "https://images.unsplash.com/photo-1555617117-08bda2e6b4c0?q=80&w=800&auto=format&fit=crop",
+        category: "إلكترونيات",
+        affiliateUrl: "https://example.com/?affiliate=YOUR_ID"
+      }
+    ];
+
+    // ======= إدارة التخزين المحلي =======
+    const STORAGE_KEY = "simple_affiliate_store_v1";
+
+    function genId(){ return 'p_' + Math.random().toString(36).slice(2,9) }
+
+    function saveProducts(arr){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+    function loadProducts(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) {
+        saveProducts(DEFAULT_PRODUCTS);
+        return JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+      }
+      try{
+        return JSON.parse(raw);
+      }catch(e){
+        console.error("خطأ قراءة المنتجات من التخزين", e);
+        saveProducts(DEFAULT_PRODUCTS);
+        return JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+      }
+    }
+
+    // ======= عناصر DOM =======
+    const productsGrid = document.getElementById("productsGrid");
+    const countBadge = document.getElementById("countBadge");
+    const emptyNotice = document.getElementById("emptyNotice");
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const sortBtn = document.getElementById("sortBtn");
+    const openAdminBtn = document.getElementById("openAdminBtn");
+    const modal = document.getElementById("modal");
+    const closeModal = document.getElementById("closeModal");
+    const saveProductBtn = document.getElementById("saveProductBtn");
+    const productListForEdit = document.getElementById("productListForEdit");
+    const clearAllBtn = document.getElementById("clearAllBtn");
+    const exportBtn = document.getElementById("exportBtn");
+
+    // حقول النموذج
+    const p_name = document.getElementById("p_name");
+    const p_desc = document.getElementById("p_desc");
+    const p_price = document.getElementById("p_price");
+    const p_currency = document.getElementById("p_currency");
+    const p_image = document.getElementById("p_image");
+    const p_category = document.getElementById("p_category");
+    const p_aff = document.getElementById("p_aff");
+    const modalTitle = document.getElementById("modalTitle");
+
+    // حالة التطبيق
+    let products = loadProducts();
+    let editingId = null;
+    let sortNewFirst = true;
+
+    // ======= وظائف العرض =======
+    function renderProducts(list){
+      productsGrid.innerHTML = "";
+      if(!list || list.length === 0){
+        emptyNotice.style.display = "block";
+        countBadge.textContent = "0";
+        return;
+      }
+      emptyNotice.style.display = "none";
+      countBadge.textContent = String(list.length);
+
+      list.forEach(p => {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML = `
+          <img loading="lazy" src="${escapeHtml(p.image || '')}" alt="${escapeHtml(p.name)}" onerror="this.src='https://via.placeholder.com/400x300?text=Image'"/>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between;align-items:start;gap:8px">
+              <div>
+                <strong>${escapeHtml(p.name)}</strong>
+                <div class="muted" style="margin-top:6px">${escapeHtml(p.desc || "")}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="price">${p.price?escapeHtml(p.price+' '+(p.currency||'')):'-'}</div>
+                <div style="margin-top:8px">
+                  <button class="btn" onclick="openAffiliate('${p.id}')">اشتري الآن</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        productsGrid.appendChild(card);
+      });
+    }
+
+    // XSS بسيط: تهرب النص
+    function escapeHtml(s=""){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;') }
+
+    // ======= تفاعل المستخدم =======
+    searchInput.addEventListener("input", ()=> applyFilters());
+    categoryFilter.addEventListener("change", ()=> applyFilters());
+    sortBtn.addEventListener("click", ()=> { sortNewFirst = !sortNewFirst; sortBtn.textContent = sortNewFirst? 'ترتيب: الأحدث' : 'ترتيب: الأقدم'; applyFilters() });
+
+    openAdminBtn.addEventListener("click", ()=> openModal());
+    closeModal.addEventListener("click", ()=> closeModalFn());
+    modal.addEventListener("click", (e)=> { if(e.target===modal) closeModalFn() });
+
+    saveProductBtn.addEventListener("click", ()=>{
+      const name = p_name.value.trim();
+      if(!name){ alert('الاسم مطلوب'); return; }
+      const obj = {
+        id: editingId || genId(),
+        name,
+        desc: p_desc.value.trim(),
+        price: p_price.value? Number(p_price.value): null,
+        currency: p_currency.value.trim()||'MAD',
+        image: p_image.value.trim(),
+        category: p_category.value.trim(),
+        affiliateUrl: p_aff.value.trim()
+      };
+      if(editingId){
+        products = products.map(pp => pp.id === editingId ? obj : pp);
+        editingId = null;
+      } else {
+        products.unshift(obj);
+      }
+      saveProducts(products);
+      renderProductListForEdit();
+      applyFilters();
+      resetForm();
+      alert('تم الحفظ');
+    });
+
+    clearAllBtn.addEventListener("click", ()=> {
+      if(!confirm('حذف كل المنتجات سيؤدي لمحو كل البيانات المخزنة في جهازك. متابعة؟')) return;
+      products = [];
+      saveProducts(products);
+      applyFilters();
+      renderProductListForEdit();
+    });
+
+    exportBtn.addEventListener("click", ()=>{
+      const raw = JSON.stringify(products, null, 2);
+      navigator.clipboard?.writeText(raw).then(()=>{
+        alert('تم نسخ JSON إلى الحافظة. يمكنك لصقه في ملف أو إرساله لجهاز آخر.');
+      }).catch(()=> {
+        prompt('انسخ JSON يدوياً:', raw);
+      });
+    });
+
+    // تحرير/حذف من قائمة التحرير
+    function renderProductListForEdit(){
+      productListForEdit.innerHTML = "";
+      if(products.length===0){ productListForEdit.innerHTML = '<div class="muted">لا منتجات بعد</div>'; return; }
+      products.forEach(p=>{
+        const el = document.createElement("div");
+        el.style.display = "flex";
+        el.style.justifyContent = "space-between";
+        el.style.alignItems = "center";
+        el.style.gap = "8px";
+        el.style.padding = "8px 0";
+        el.innerHTML = `
+          <div style="flex:1">
+            <strong>${escapeHtml(p.name)}</strong>
+            <div class="muted" style="font-size:13px">${escapeHtml(p.category || '')} · ${p.price? escapeHtml(p.price+' '+(p.currency||'')) : '-'}</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn ghost" onclick="editProduct('${p.id}')">تعديل</button>
+            <button class="btn" onclick="deleteProduct('${p.id}')">حذف</button>
+          </div>
+        `;
+        productListForEdit.appendChild(el);
+      });
+    }
+
+    window.editProduct = function(id){
+      const p = products.find(x=>x.id===id);
+      if(!p) return alert('لم يتم العثور على المنتج');
+      editingId = id;
+      modalTitle.textContent = "تعديل المنتج";
+      p_name.value = p.name||"";
+      p_desc.value = p.desc||"";
+      p_price.value = p.price||"";
+      p_currency.value = p.currency||"MAD";
+      p_image.value = p.image||"";
+      p_category.value = p.category||"";
+      p_aff.value = p.affiliateUrl||"";
+    };
+
+    window.deleteProduct = function(id){
+      if(!confirm('هل تريد حذف المنتج نهائياً؟')) return;
+      products = products.filter(x=>x.id!==id);
+      saveProducts(products);
+      renderProductListForEdit();
+      applyFilters();
+    };
+
+    // فتح رابط الأفلييت — نسخ UTM بسيط
+    window.openAffiliate = function(id){
+      const p = products.find(x=>x.id===id);
+      if(!p) return;
+      // إضافة باراميتر تتبع بسيط (يمكن تغييره)
+      let url = p.affiliateUrl || '';
+      if(!url) {
+        alert('لا يوجد رابط للأفلييت لهذا المنتج. أضفه من "إضافة / تحرير منتجات".');
+        return;
+      }
+      // أضف باراميتر utm_source=yourstore إذا لم يكن موجود
+      try {
+        const u = new URL(url);
+        if(!u.searchParams.has('utm_source')) u.searchParams.set('utm_source', 'my_aff_store');
+        // افتح الرابط في نافذة جديدة (أو نفس التبويب في الهاتف)
+        window.open(u.toString(), '_blank');
+      } catch(e){
+        // لو الرابط غير صالح، افتح كما هو
+        window.open(url, '_blank');
+      }
+    };
+
+    // ======= فلترة وفرز =======
+    function applyFilters(){
+      const q = searchInput.value.trim().toLowerCase();
+      const cat = categoryFilter.value;
+      let list = products.slice();
+      if(q){
+        list = list.filter(p => (p.name||'').toLowerCase().includes(q) || (p.desc||'').toLowerCase().includes(q) || (p.category||'').toLowerCase().includes(q));
+      }
+      if(cat) list = list.filter(p => (p.category||'').toLowerCase() === cat.toLowerCase());
+      list.sort((a,b)=>{
+        return sortNewFirst ? (b._ts||0) - (a._ts||0) : (a._ts||0) - (b._ts||0);
+      });
+      renderProducts(list);
+    }
+
+    // ======= إدارة الفئات والقيم الافتراضية =======
+    function populateCategoryFilter(){
+      const cats = Array.from(new Set(products.map(p => (p.category||'').trim()).filter(Boolean)));
+      categoryFilter.innerHTML = '<option value="">كل الفئات</option>';
+      cats.forEach(c=>{
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        categoryFilter.appendChild(opt);
+      });
+    }
+
+    function openModal(){
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      modalTitle.textContent = "إضافة / تحرير المنتجات";
+      renderProductListForEdit();
+    }
+    function closeModalFn(){
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      resetForm();
+    }
+    function resetForm(){
+      editingId = null;
+      modalTitle.textContent = "إضافة / تحرير المنتجات";
+      p_name.value = p_desc.value = p_price.value = p_image.value = p_category.value = p_aff.value = "";
+      p_currency.value = "MAD";
+    }
+
+    // عند أول تحميل — اضف طابع زمني إذا غير موجود
+    function ensureTimestamps(){
+      let changed = false;
+      products = products.map(p => {
+        if(!p._ts){ p._ts = Date.now(); changed = true; }
+        return p;
+      });
+      if(changed) saveProducts(products);
+    }
+
+    // ====== بدء التشغيل =======
+    ensureTimestamps();
+    populateCategoryFilter();
+    renderProducts(products);
+    renderProductListForEdit();
+
+    // تحديث الفئات تلقائياً عند حفظ/تعديل
+    const origSave = saveProducts;
+    saveProducts = function(arr){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      products = arr;
+      populateCategoryFilter();
+    };
+
+    // زر مشاركة: اضافة اختصارات لوضع روابط في الوصف (اختياري)
+    // عرض عدد المنتجات
+    countBadge.textContent = String(products.length);
+
+    // === تحسين: إضافة الحدث لتحديث القائمة لو فتحنا التبويب مرة أخرى
+    window.addEventListener('storage', ()=> {
+      products = loadProducts();
+      populateCategoryFilter();
+      applyFilters();
+      renderProductListForEdit();
+    });
+
+  </script>
+</body>
+</html>
